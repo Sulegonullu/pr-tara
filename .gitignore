@@ -1,0 +1,6 @@
+# yerel test çıktıları ve paketler
+*-workspace/
+*.skill
+*.zip
+.DS_Store
+Thumbs.db
