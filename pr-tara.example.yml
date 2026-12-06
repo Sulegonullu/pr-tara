@@ -1,0 +1,38 @@
+# pr-tara proje ayarları
+# Bu dosyayı proje reposunun köküne `.pr-tara.yml` adıyla kopyala.
+# Yazmadığın ayarlar için varsayılan kullanılır.
+
+# Çakışma ve "main'in gerisinde mi" kontrolü için hedef dal
+# Varsayılan: reponun varsayılan dalı
+base_branch: main
+
+# Numara verilmeden "tara" denince en fazla kaç PR detaylı incelensin
+# Varsayılan: 3 (raporun tek sayfa kalması için 3-4 önerilir)
+max_detayli: 3
+
+# Migration numarası çakışmasının arandığı klasör
+# Varsayılan: supabase/migrations, migrations veya db/migrations (hangisi varsa)
+migration_klasoru: supabase/migrations
+
+# PR başlığı/branch adında ClickUp task ID'sini bulmak için kalıp (regex)
+# Varsayılan: "CU-[a-z0-9]+" ve app.clickup.com/t/ linkleri
+task_kalibi: "CU-[a-z0-9]+"
+
+# Slack aramasını bu kanallarla sınırla (boş: erişilebilen tüm kanallar)
+slack_kanallari:
+  - "#backend"
+  - "#qa"
+
+# Diff incelemesinde atlanacak dosyalar (glob)
+haric_dosyalar:
+  - "**/*.lock"
+  - "package-lock.json"
+  - "pubspec.lock"
+  - "build/**"
+  - "dist/**"
+
+# Ekibin kendi kuralları: kontrol listesine eklenir, ihlal raporda kuralın adıyla yazılır
+kurallar:
+  - "RLS politikası olmayan yeni tablo eklenemez"
+  - "Her migration için supabase/tests altında test olmalı"
+  - "Kullanıcıya görünen metinler Türkçe olmalı"

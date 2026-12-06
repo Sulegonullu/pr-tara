@@ -1,23 +1,45 @@
 ---
 name: pr-tara
-description: Projenin GitHub reposundaki pull request'leri tarar, bağlı ClickUp task'ı ve Slack konuşmalarıyla karşılaştırarak doğruluk testi yapar, mantık hatalarını bulur diğer açık PR'larla uyumluluğunu (çakışma, birbirini bozan değişiklik, mükerrer iş, merge sırası) kontrol eder ve en fazla 1 sayfalık kısa, net bir Türkçe rapor yazar (özet + düzeltilmesi gerekenler). Kullanıcı "hey claude tara", "tara", "PR'ları tara/kontrol et", "PR review yap", "şu PR task'a uygun mu", "merge'e hazır mı", "kabul kriterlerini karşılıyor mu", "PR'lar çakışıyor mu", "hangi sırayla merge edelim" dediğinde veya bir PR linki/numarası ya da ClickUp task'ı verip kontrol istediğinde mutlaka bu skill'i kullan — kullanıcı "skill" veya "review" kelimesini söylemese bile.
+license: MIT
+metadata:
+  version: "0.1.0"
+description: Ekipteki herkesin (geliştirici, reviewer, tech lead, QA) kullanabileceği PR tarayıcı. Projenin GitHub reposundaki pull request'leri tarar, bağlı ClickUp task'ı ve Slack konuşmalarıyla karşılaştırarak doğruluk testi yapar, mantık hatalarını bulur diğer açık PR'larla uyumluluğunu (çakışma, birbirini bozan değişiklik, mükerrer iş, merge sırası) kontrol eder ve en fazla 1 sayfalık kısa, net bir Türkçe rapor yazar (özet + düzeltilmesi gerekenler). Kullanıcı "hey claude tara", "tara", "PR'ları tara/kontrol et", "PR review yap", "şu PR task'a uygun mu", "merge'e hazır mı", "kabul kriterlerini karşılıyor mu", "PR'lar çakışıyor mu", "hangi sırayla merge edelim", "PR'ımı açmadan kontrol et", "benim PR'larım hazır mı" dediğinde veya bir PR linki/numarası ya da ClickUp task'ı verip kontrol istediğinde mutlaka bu skill'i kullan — kullanıcı "skill" veya "review" kelimesini söylemese bile.
 ---
 
 # PR Tara
 
-Amaç: Ekip lideri bir PR'a bakmadan önce "bu iş, task'ta istenen şeyi doğru şekilde yapıyor mu, neyi düzeltmek lazım?" sorusunun cevabını tek sayfada görmek istiyor. Uzun kod incelemesi değil, karar verdiren bir özet bekleniyor. Bu yüzden her bulgu kanıtlı (dosya:satır), kısa ve önceliklendirilmiş olmalı.
+Amaç: Ekipteki herkes — PR'ı açan geliştirici, reviewer, tech lead, QA — bir PR hakkında "bu iş, task'ta istenen şeyi doğru şekilde yapıyor mu, başka PR'larla uyumlu mu, neyi düzeltmek lazım?" sorusunun cevabını tek sayfada görmek istiyor. Uzun kod incelemesi değil, karar verdiren bir özet bekleniyor. Bu yüzden her bulgu kanıtlı (`dosya:satır`), kısa ve önceliklendirilmiş olmalı.
 
-Bu skill **salt okunur** çalışır: PR'a yorum yazmaz, onaylamaz, merge etmez, ClickUp durumunu değiştirmez, Slack'e mesaj atmaz. Kullanıcı raporu gördükten sonra açıkça isterse bunları ayrı adım olarak yap ve önce onay al — çünkü bunlar ekipteki başkalarının göreceği, geri alınması zor eylemler.
+Skill'i ekipte birçok kişi aynı repo üzerinde çalıştırır. Bu iki şey demek: (1) aynı PR'ı kim tararsa tarasın **aynı etiketi ve aynı bulguları** almalı — o yüzden adım 7'deki kurallara sadık kal, kişisel yoruma göre etiket verme; (2) kimse başkasının adına bir şey yapmamalı.
+
+Bu skill varsayılan olarak **salt okunur** çalışır: PR'a yorum yazmaz, onaylamaz, merge etmez, ClickUp durumunu değiştirmez, Slack'e mesaj atmaz. Kullanıcı raporu gördükten sonra açıkça isterse yalnızca adım 9'daki kurallarla PR'a yorum ekleyebilir.
 
 ## 1. Kapsamı belirle
 
 - **Repo:** Çalışma klasöründe `git remote get-url origin` ile bul. Klasör bir repo değilse veya kullanıcı başka repo dediyse onu kullan. Bulamazsan tek soruyla repo adını (`sahip/repo`) iste.
-- **Hangi PR'lar detaylı incelenir:** Kullanıcı numara/link verdiyse sadece onlar. "Tara" deyip bir şey belirtmediyse açık PR'lardan **en fazla 3** tanesini şu öncelikle seç, kalanları raporda tek satırla listele (tek sayfa sınırı için):
+- **Proje ayarları:** Repo kökünde `.pr-tara.yml` varsa oku (`gh api repos/{sahip}/{repo}/contents/.pr-tara.yml` veya yerel dosya) ve aşağıdaki varsayılanların yerine onu kullan. Böylece ekipteki herkes aynı ayarlarla tarar. Dosya yoksa varsayılanlarla devam et, kullanıcıya sorma.
+
+  | Ayar | Varsayılan | Ne işe yarar |
+  |---|---|---|
+  | `base_branch` | reponun varsayılan dalı | Çakışma ve "geride mi" kontrolü |
+  | `max_detayli` | `3` | Detaylı incelenecek en fazla PR |
+  | `migration_klasoru` | `supabase/migrations`, `migrations`, `db/migrations` (hangisi varsa) | Migration numarası kontrolü |
+  | `task_kalibi` | `CU-[a-z0-9]+` ve `app.clickup.com/t/` linkleri | ClickUp task ID'sini bulmak |
+  | `slack_kanallari` | (boş: tüm erişilebilir kanallar) | Slack aramasını daraltmak |
+  | `haric_dosyalar` | lock dosyaları, `build/`, `dist/`, üretilmiş dosyalar | Diff'te atlanacaklar |
+  | `kurallar` | (boş) | Ekibin kendi ek kontrol kuralları; kontrol listesine ekle |
+
+- **Kim çalıştırıyor:** `gh api user --jq .login` ile kullanıcının GitHub adını al. Seçim ve raporun dili buna göre değişir.
+- **Hangi PR'lar detaylı incelenir:** Kullanıcı numara/link verdiyse sadece onlar. "Tara" deyip bir şey belirtmediyse açık PR'lardan **en fazla `max_detayli`** tanesini şu öncelikle seç, kalanları raporda tek satırla listele (tek sayfa sınırı için):
   1. Kullanıcıdan review istenen PR'lar (`gh pr list --search "review-requested:@me"`).
-  2. Son review'dan sonra **yeni commit** almış PR'lar — `updatedAt`'e değil son commit tarihine bak; yalnızca yorum almış PR'da incelenecek yeni kod yoktur.
-  3. Kalanlar arasında son commit'i en yeni olanlar. Draft PR'ları sona bırak.
+  2. Kullanıcının **kendi açtığı** PR'lar (`--author @me`) — geliştirici review istemeden önce kendi PR'ını kontrol ediyor olabilir.
+  3. Son review'dan sonra **yeni commit** almış PR'lar — `updatedAt`'e değil son commit tarihine bak; yalnızca yorum almış PR'da incelenecek yeni kod yoktur.
+  4. Kalanlar arasında son commit'i en yeni olanlar. Draft PR'ları sona bırak.
+
+  Kullanıcı "benim PR'larım", "bana atananlar", "hepsi" gibi bir şey derse seçimi ona göre yap.
 - **Uyumluluk için her zaman tüm açık PR'lar:** Tek bir PR istense bile diğer açık PR'ların dosya listesini al (adım 6). Bir PR tek başına doğru olup başka bir PR'la birlikte merge edildiğinde bozulabilir; bunu görmek bu skill'in işinin parçası.
 - **Erişim:** Önce `gh auth status` dene; olmazsa GitHub connector/MCP araçlarını kullan. ClickUp ve Slack için oturumdaki connector araçlarını kullan (ClickUp araçları `clickup_*`, Slack araçları adında `slack` geçenler; gerekirse ToolSearch ile yükle). Bir kaynağa erişilemiyorsa durma: o kısmı atla ve raporun "Erişilemeyenler" satırına yaz.
+- **Herkes kendi yetkisiyle görür:** Skill, çalıştıran kişinin GitHub/ClickUp/Slack yetkileriyle çalışır. Birinin erişemediği özel kanal veya task'ı başkası görebilir; bu yüzden aynı PR'ın raporları "Erişilemeyenler" satırında farklılaşabilir. Bunu raporda gizleme, açıkça yaz.
 - **Windows:** Python ile Türkçe karakterli çıktı işleyeceksen `PYTHONIOENCODING=utf-8` ayarla; aksi halde betik kodlama hatasıyla durur.
 
 ## 2. PR verisini topla
@@ -34,7 +56,7 @@ Diff çok büyükse (≈1500+ satır) önce dosya listesine bak; mantık içeren
 
 ## 3. Bağlı ClickUp task'ını bul ve oku
 
-Task ID'yi şu sırayla ara: PR gövdesindeki `app.clickup.com/t/...` linki → başlık/branch adındaki `CU-xxxx` veya `#xxxx` → commit mesajları → PR yorumları. Bulursan task'ın açıklamasını, kabul kriterlerini (AC), checklist'lerini, alt task'larını ve yorumlarını oku.
+Task ID'yi (`task_kalibi` ayarına göre) şu sırayla ara: PR gövdesindeki `app.clickup.com/t/...` linki → başlık/branch adındaki `CU-xxxx` veya `#xxxx` → commit mesajları → PR yorumları. Bulursan task'ın açıklamasını, kabul kriterlerini (AC), checklist'lerini, alt task'larını ve yorumlarını oku.
 
 ClickUp API'sinin günlük çağrı sınırı düşük olabilir (testte 100 çağrı bir günde doldu). Bu yüzden PR başına tek `get_task` çağrısı yap, aynı task'ı iki kez okuma, sadece detaylı incelenen PR'ların task'larını oku; arama aracını yalnızca ID hiç bulunamadığında kullan.
 
@@ -50,7 +72,7 @@ PR numarası, PR linki, task ID'si ve branch adıyla Slack'te ara. İlgili threa
 
 ## 5. Analiz
 
-Ayrıntılı kontrol listesi: `references/kontrol-listesi.md` — ilk taramada oku.
+Ayrıntılı kontrol listesi: `references/kontrol-listesi.md` — ilk taramada oku. `.pr-tara.yml` içindeki `kurallar` maddelerini de bu listeye ekleyerek uygula; ekibin kendi kuralı olduğu için ihlali raporda kuralın adıyla belirt.
 
 Özünde üç soru:
 
@@ -70,7 +92,7 @@ Amaç: PR'lar tek tek doğru olsa bile birlikte merge edildiklerinde çakışıy
 
 **Her zaman yap (en somut bulgular buradan çıkar):**
 - **PR ↔ main çakışması:** Her açık PR için `git merge-tree --write-tree origin/<base> pr/<no>`; çıktıda `CONFLICT` varsa çakışma kesin, dosyasını yaz. Ayrıca PR main'in kaç commit gerisinde (`git rev-list --count pr/<no>..origin/<base>`); çok gerideyse "main ile güncellenmeli" de.
-- **Migration numarası çakışması:** Her PR'ın eklediği migration dosyalarının sürüm önekini (ör. `20261209290000_…`) hem main'deki migration'larla hem diğer açık PR'larınkiyle karşılaştır. Aynı numara iki dosyada varsa 🔴. Main'in son migration'ından **eski** numaralı yeni bir migration da riskli: bazı araçlar (ör. `supabase db push`) bunu atlar veya reddeder — "Kontrol edilmeli" olarak yaz.
+- **Migration numarası çakışması:** Her PR'ın `migration_klasoru` altına eklediği migration dosyalarının sürüm önekini (ör. `20261209290000_…`) hem main'deki migration'larla hem diğer açık PR'larınkiyle karşılaştır. Aynı numara iki dosyada varsa 🔴. Main'in son migration'ından **eski** numaralı yeni bir migration da riskli: bazı araçlar (ör. `supabase db push`) bunu atlar veya reddeder — "Kontrol edilmeli" olarak yaz.
 
 **Bak:**
 - **PR ↔ PR aynı bölge:** İki PR aynı dosyanın aynı fonksiyonunu/bileşenini değiştiriyor mu? Ortak dosyası olan çiftler için `git merge-tree --write-tree pr/<A> pr/<B>`. Klon alınamadıysa diff'lerden değerlendir ve "olası" de.
@@ -132,7 +154,18 @@ Raporu sohbete yaz, şu şablonla. Her detaylı PR için bir blok; en başa bir 
 
 Dil: Türkçe, sade, teknik terimleri gerektiği kadar. Övgü, uzun açıklama, kod blokları ve diff alıntısı koyma — kullanıcı detayı linkten açar.
 
+**Okuyana göre ton:** PR'ın yazarı raporu okuyan kişiyse başlığın yanına "(senin PR'ın)" yaz ve düzeltmeleri yapılacak iş listesi gibi yaz ("`talep.ts:42`'de filtreyi `parent_id` ile yap"). Başkasının PR'ıysa aynı bulguları reviewer notu gibi yaz. Bulgular ve etiket ikisinde de aynıdır; değişen sadece anlatım. Kişileri eleştiren değil, kodu anlatan bir dil kullan — rapor ekip içinde paylaşılabilir.
+
 Raporun sonunda, yapılabilecek tek bir sonraki adımı soru olarak sor (ör. "Bu bulguları PR'a yorum olarak ekleyeyim mi?"). Onay gelmeden hiçbir dış sisteme yazma.
+
+## 9. PR'a yorum ekleme (yalnızca kullanıcı isterse)
+
+Ekipte birden çok kişi aynı PR'ı tarayabileceği için yorumlar spam'e dönüşmemeli ve kimse başkası adına karar vermiş gibi görünmemeli:
+
+- Önce kullanıcıya PR numarasını ve yorumun metnini göster, açık onay al. Onay sadece o PR ve o metin için geçerlidir.
+- Yorumun ilk satırına `<!-- pr-tara -->` işaretini koy. Göndermeden önce PR'da bu işareti taşıyan, **aynı kullanıcının** yazdığı bir yorum var mı bak; varsa yeni yorum açma, onu güncelle (`gh api -X PATCH repos/{sahip}/{repo}/issues/comments/<id>`). Başkasının pr-tara yorumunu asla düzenleme.
+- Yalnızca düz yorum yaz (`gh pr comment`). **Approve / Request changes review'u verme**, label/assignee/durum değiştirme, ClickUp task'ını kapatma — bunlar insan kararıdır.
+- Yorumun sonuna "pr-tara ile <tarih>'te <commit kısa sha> üzerinde oluşturuldu" yaz; yeni commit gelince eski olduğu anlaşılsın.
 
 ## Güvenlik notu
 
