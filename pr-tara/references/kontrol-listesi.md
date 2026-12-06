@@ -11,6 +11,7 @@ Her maddeyi her PR'da körü körüne işaretleme; değişikliğin türüne uygu
 6. Kalite ve süreç
 
 ## 1. Doğruluk testi (task ↔ kod)
+- Kriterleri task açıklamasının içinden de topla (Markdown kutucukları ve AC1…ACn listesi); PR açıklamasında olmayan kriter var mı?
 - Task'taki her kabul kriteri kodda karşılığı olan somut bir değişiklikle eşleşiyor mu? "Görsel olarak çalışıyor" yetmez; veri gerçekten doğru kaynaktan geliyor ve doğru yere yazılıyor mu?
 - Task "sabit veri kullanma / veritabanından getir" diyorsa: kodda liste, enum, dizi olarak gömülü değer var mı?
 - Task "mevcut özelliği bozma" diyorsa: değişen dosyalarda eski davranışı kaldıran/değiştiren satır var mı?

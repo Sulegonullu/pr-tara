@@ -40,10 +40,12 @@ Etiketler kişiye göre değil, şu kurallara göre verilir:
 
 | Etiket | Anlamı |
 |---|---|
-| 🔴 Engelli | Kritik hata, main ile çakışma, aynı migration numarası, başka PR'a bağımlılık veya kalan CI |
-| 🟡 Düzeltme gerekli | Eksik kabul kriteri, yapılmamış reviewer isteği veya düzeltilmesi gereken madde |
+| 🔴 Engelli | Kritik hata, main ile çakışma, aynı migration numarası, bağlı olduğu PR'ın engelli olması veya kalan CI |
+| 🟡 Düzeltme gerekli | Eksik kabul kriteri, yapılmamış reviewer isteği, düzeltilmesi gereken madde veya merge edilmemiş başka bir PR'a bağımlılık |
 | 🟢 Hazır | Kriterler tamam, açık istek yok, çakışma yok |
-| ⚪ Taslak | Draft PR |
+| ⚪ Taslak | Draft PR (🔴 bulgusu varsa ⚪🔴) |
+
+Kabul kriterleri ✅ karşılanıyor · ⚠️ kısmen · ❌ yok · ➖ bu repoda değil (ör. mobil uygulamaya ait bir kriter) olarak işaretlenir. Kriterler ClickUp task'ının açıklamasından da (kutucuklar ve AC1…ACn listesi) toplanır; PR açıklamasında yazmayan kriterler böylece gözden kaçmaz.
 
 ### Örnek rapor
 

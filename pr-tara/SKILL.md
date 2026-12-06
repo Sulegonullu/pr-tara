@@ -2,7 +2,7 @@
 name: pr-tara
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 description: Ekipteki herkesin (geliştirici, reviewer, tech lead, QA) kullanabileceği PR tarayıcı. Projenin GitHub reposundaki pull request'leri tarar, bağlı ClickUp task'ı ve Slack konuşmalarıyla karşılaştırarak doğruluk testi yapar, mantık hatalarını bulur diğer açık PR'larla uyumluluğunu (çakışma, birbirini bozan değişiklik, mükerrer iş, merge sırası) kontrol eder ve en fazla 1 sayfalık kısa, net bir Türkçe rapor yazar (özet + düzeltilmesi gerekenler). Kullanıcı "hey claude tara", "tara", "PR'ları tara/kontrol et", "PR review yap", "şu PR task'a uygun mu", "merge'e hazır mı", "kabul kriterlerini karşılıyor mu", "PR'lar çakışıyor mu", "hangi sırayla merge edelim", "PR'ımı açmadan kontrol et", "benim PR'larım hazır mı" dediğinde veya bir PR linki/numarası ya da ClickUp task'ı verip kontrol istediğinde mutlaka bu skill'i kullan — kullanıcı "skill" veya "review" kelimesini söylemese bile.
 ---
 
@@ -36,10 +36,13 @@ Bu skill varsayılan olarak **salt okunur** çalışır: PR'a yorum yazmaz, onay
   3. Son review'dan sonra **yeni commit** almış PR'lar — `updatedAt`'e değil son commit tarihine bak; yalnızca yorum almış PR'da incelenecek yeni kod yoktur.
   4. Kalanlar arasında son commit'i en yeni olanlar. Draft PR'ları sona bırak.
 
+  1. ve 2. gruptaki bir PR'da son review'dan beri **yeni commit yoksa** onu grubunun sonuna al: reviewer'ın göreceği yeni bir şey yok, bulgular da muhtemelen önceki taramayla aynı. Detay hakkı yeni kodu olan PR'lara gitsin; bu PR'lar "Diğerleri" satırında "yeni commit yok, açık istek: N" diye görünür.
+
   Kullanıcı "benim PR'larım", "bana atananlar", "hepsi" gibi bir şey derse seçimi ona göre yap.
 - **Uyumluluk için her zaman tüm açık PR'lar:** Tek bir PR istense bile diğer açık PR'ların dosya listesini al (adım 6). Bir PR tek başına doğru olup başka bir PR'la birlikte merge edildiğinde bozulabilir; bunu görmek bu skill'in işinin parçası.
 - **Erişim:** Önce `gh auth status` dene; olmazsa GitHub connector/MCP araçlarını kullan. ClickUp ve Slack için oturumdaki connector araçlarını kullan (ClickUp araçları `clickup_*`, Slack araçları adında `slack` geçenler; gerekirse ToolSearch ile yükle). Bir kaynağa erişilemiyorsa durma: o kısmı atla ve raporun "Erişilemeyenler" satırına yaz.
 - **Herkes kendi yetkisiyle görür:** Skill, çalıştıran kişinin GitHub/ClickUp/Slack yetkileriyle çalışır. Birinin erişemediği özel kanal veya task'ı başkası görebilir; bu yüzden aynı PR'ın raporları "Erişilemeyenler" satırında farklılaşabilir. Bunu raporda gizleme, açıkça yaz.
+- **`gh api`:** `-R` bayrağını kabul etmez; yolu açıkça yaz: `gh api repos/{sahip}/{repo}/...`. Diğer `gh pr` komutlarında `-R {sahip}/{repo}` kullanılabilir.
 - **Windows:** Python ile Türkçe karakterli çıktı işleyeceksen `PYTHONIOENCODING=utf-8` ayarla; aksi halde betik kodlama hatasıyla durur.
 
 ## 2. PR verisini topla
@@ -56,13 +59,15 @@ Diff çok büyükse (≈1500+ satır) önce dosya listesine bak; mantık içeren
 
 ## 3. Bağlı ClickUp task'ını bul ve oku
 
-Task ID'yi (`task_kalibi` ayarına göre) şu sırayla ara: PR gövdesindeki `app.clickup.com/t/...` linki → başlık/branch adındaki `CU-xxxx` veya `#xxxx` → commit mesajları → PR yorumları. Bulursan task'ın açıklamasını, kabul kriterlerini (AC), checklist'lerini, alt task'larını ve yorumlarını oku.
+Task ID'yi (`task_kalibi` ayarına göre) şu sırayla ara: PR gövdesindeki `app.clickup.com/t/...` linki → başlık/branch adındaki `CU-xxxx` veya `#xxxx` → commit mesajları → PR yorumları. Bulursan task'ı **açıklamasıyla birlikte** tek çağrıda oku (`include: ["description", "checklists"]`). Ekipler kabul kriterlerini çoğu zaman ClickUp'ın checklist alanına değil, açıklamanın içine yazar: Markdown kutucukları (`- [ ] …`) ve ayrıca "AC1, AC2…" gibi kullanıcı hikâyesi kriterleri. İkisini de kriter listesine al; PR açıklamasında olmayan kriterleri bulmak bu adımın asıl değeridir.
+
+Bir kriter bu reponun kapsamı dışındaysa (ör. mobil formdaki bir alan, ama repo sadece veritabanı) ✅/❌ verme; **➖ bu repoda değil** olarak işaretle ve hangi katmana ait olduğunu yaz. Aynı kullanıcı hikâyesini paylaşan birden çok task varsa (ör. T1 doküman, T2 kod), kriteri o task'ın işine göre değerlendir: doküman task'ında "kural tanımlanmış mı", kod task'ında "kural uygulanmış mı".
 
 ClickUp API'sinin günlük çağrı sınırı düşük olabilir (testte 100 çağrı bir günde doldu). Bu yüzden PR başına tek `get_task` çağrısı yap, aynı task'ı iki kez okuma, sadece detaylı incelenen PR'ların task'larını oku; arama aracını yalnızca ID hiç bulunamadığında kullan.
 
 İki durumu birbirinden ayır, çünkü raporda farklı anlamları var:
-- **Task bulunamadı** (PR'da ID yok, arama da sonuç vermedi): raporda "Bağlı task bulunamadı" yaz. Tahminle task eşleştirme — yanlış task'a göre yapılmış doğruluk testi, hiç yapılmamasından daha zararlıdır.
-- **ClickUp'a ulaşılamadı** (çağrı sınırı, yetki, bağlantı hatası): bir kez daha deneme, sınır dolmuşsa tekrar denemek sadece zaman kaybettirir. Kabul kriterlerini PR açıklamasından ve reviewer/tech lead yorumlarından çıkar; raporda "Kabul kriterleri PR açıklamasından alındı (ClickUp'a ulaşılamadı)" yaz ve **Erişilemeyenler** satırına sebebiyle ekle.
+- **Task bulunamadı** (PR'da ID yok, arama da sonuç vermedi — ya da sonuçlar başka listeden, kapalı veya başlığı PR'la açıkça örtüşmüyor): raporda "Bağlı task bulunamadı" yaz. Tahminle task eşleştirme — yanlış task'a göre yapılmış doğruluk testi, hiç yapılmamasından daha zararlıdır.
+- **ClickUp'a ulaşılamadı** (çağrı sınırı, yetki, bağlantı hatası). PR'da ID yokken ClickUp'a da ulaşılamıyorsa arama yapılamadığı için bu durum "ulaşılamadı" sayılır, "bulunamadı" değil: bir kez daha deneme, sınır dolmuşsa tekrar denemek sadece zaman kaybettirir. Kabul kriterlerini PR açıklamasından ve reviewer/tech lead yorumlarından çıkar; raporda "Kabul kriterleri PR açıklamasından alındı (ClickUp'a ulaşılamadı)" yaz ve **Erişilemeyenler** satırına sebebiyle ekle.
 
 **Reviewer istekleri:** PR'da "Changes requested" review veya düzeltme isteyen yorum varsa, bunları da kabul kriteri gibi ele al: son commit'te yapılmış mı, yapılmamış mı? Yapılmamış istekler raporda "Düzeltilmesi gerekenler"e girer, kim istediyse ve ne zaman istediyse kısaca belirt.
 
@@ -76,7 +81,7 @@ Ayrıntılı kontrol listesi: `references/kontrol-listesi.md` — ilk taramada o
 
 Özünde üç soru:
 
-1. **Doğruluk (task'a uygunluk):** Her kabul kriterini tek tek ele al → ✅ karşılanıyor / ⚠️ kısmen / ❌ yok. Her biri için kanıt göster (dosya:satır veya "ilgili kod yok"). Task'ta istenmeyen, kapsam dışı değişiklikleri de not et.
+1. **Doğruluk (task'a uygunluk):** Her kabul kriterini tek tek ele al → ✅ karşılanıyor / ⚠️ kısmen / ❌ yok / ➖ bu repoda değil. Her biri için kanıt göster (dosya:satır veya "ilgili kod yok"). Task'ta istenmeyen, kapsam dışı değişiklikleri de not et.
 2. **Mantık hataları:** Kod derlense bile yanlış davranan yerler — ters koşul, eksik durum (boş/null/hata/yükleniyor), yanlış filtre, sınır değerleri, yarış durumu, state'in temizlenmemesi, sabit (hardcoded) veri, yanlış alana kayıt.
 3. **Risk:** Güvenlik (sızan anahtar, devre dışı RLS/yetki, doğrulanmamış girdi), veri kaybı riski olan migration, kırılan mevcut özellik, CI hatası, merge çakışması, test eksikliği.
 
@@ -110,21 +115,23 @@ Etiketi şu kurallarla ver ki her taramada aynı PR aynı sonucu alsın:
 
 | Etiket | Ne zaman |
 |---|---|
-| 🔴 **Engelli** | En az biri: kritik mantık/güvenlik/veri kaybı hatası · main ile merge çakışması · migration numarası çakışması · merge edilmemiş başka bir PR'a bağlı · CI kalıyor |
-| 🟡 **Düzeltme gerekli** | Engelleyici bir şey yok ama: ❌ veya ⚠️ kabul kriteri var · yapılmamış reviewer isteği var · 🟡 seviyesinde düzeltme maddesi var |
+| 🔴 **Engelli** | En az biri: kritik mantık/güvenlik/veri kaybı hatası · main ile merge çakışması · migration numarası çakışması · bağlı olduğu PR'ın kendisi 🔴 · CI kalıyor |
+| 🟡 **Düzeltme gerekli** | Engelleyici bir şey yok ama: ❌ veya ⚠️ kabul kriteri var · yapılmamış reviewer isteği var · 🟡 seviyesinde düzeltme maddesi var · merge edilmemiş başka bir PR'a bağlı (o PR 🔴 değilse; merge sırasını yaz) |
 | 🟢 **Hazır** | Tüm kabul kriterleri ✅ · açık reviewer isteği yok · çakışma yok · CI geçiyor (veya tanımlı değil) |
 | ⚪ **Taslak** | PR draft; diğer kurallar ne derse desin "hazır" deme |
 
-Kodda sorun yokken sadece onay bekleyen PR 🟢'dir; özet satırında "onay bekliyor" de.
+- Kodda sorun yokken sadece onay bekleyen PR 🟢'dir; özet satırında "onay bekliyor" de.
+- Draft PR'da 🔴 bulgu varsa etiketi **⚪🔴** yaz (taslak ama merge edilirse bozar); 🔴 sayısına ekleme, ayrıca belirt.
+- Detaylı incelenmeyen PR'lar ("Diğerleri") yalnızca uyumluluk bulgusu ve draft durumuna göre etiketlenir; bulgusu yoksa etiket koyma, "çakışma yok" de. Bunu genel durum satırında "(diğerleri sadece uyumluluk)" diye belirt.
 
 ## 8. Rapor (en fazla 1 sayfa)
 
-Raporu sohbete yaz, şu şablonla. Her detaylı PR için bir blok; en başa bir satırlık genel durum ekle. Toplam ~450 kelimeyi geçme; sığmıyorsa önce düşük öncelikli maddeleri, sonra "Kontrol edilmeli"yi kısalt — 🔴 maddeleri ve uyumluluk bölümünün 🔴 satırlarını asla atma.
+Raporu sohbete yaz, şu şablonla. Her detaylı PR için bir blok; en başa bir satırlık genel durum ekle. Toplam ~550 kelimeyi geçme — kod, dosya yolu, satır numarası ve emoji sayılmaz, sadece düz metin; sığmıyorsa önce düşük öncelikli maddeleri, sonra "Kontrol edilmeli"yi kısalt — 🔴 maddeleri ve uyumluluk bölümünün 🔴 satırlarını asla atma.
 
 ```markdown
 # PR Tarama Raporu — <repo> · <tarih>
 
-**Genel durum:** <N> açık PR · <k> detaylı incelendi · <x> 🟢 · <y> 🟡 · <z> 🔴
+**Genel durum:** <N> açık PR · <k> detaylı incelendi · <x> 🟢 · <y> 🟡 · <z> 🔴 (diğerleri sadece uyumluluk)
 **Diğerleri:** #<no> 🟡 <tek satır>, #<no> 🟢 … <!-- detaylı incelenmeyen PR'lar, uyumluluk bulgusu varsa etiketiyle -->
 
 ## #<no> <PR başlığı> — <🟢 Hazır | 🟡 Düzeltme gerekli | 🔴 Engelli | ⚪ Taslak>
@@ -135,6 +142,7 @@ Raporu sohbete yaz, şu şablonla. Her detaylı PR için bir blok; en başa bir 
 **Kabul kriterleri**
 - ✅ <AC> — <kanıt>
 - ❌ <AC> — <neden eksik>
+- ➖ <AC> — bu repoda değil (<hangi katman/repo>)
 
 **Düzeltilmesi gerekenler** (öncelik sırasıyla)
 1. 🔴 <kritik: mantık hatası / güvenlik / veri> — `dosya:satır` — <ne yapılmalı>
