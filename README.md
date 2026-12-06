@@ -15,24 +15,34 @@
 
 | Adım | Ne yapar |
 |---|---|
-| 1. Kapsam | Çalışılan klasörün GitHub reposunu bulur. PR numarası verilirse onu, verilmezse açık PR'ları tarar. |
+| 1. Kapsam | Çalışılan klasörün GitHub reposunu bulur. PR numarası verilirse onu inceler; verilmezse senden review istenen ve yeni commit almış PR'lardan en fazla 3'ünü detaylı, kalanları tek satırla raporlar. |
 | 2. PR | Diff'i, commit'leri, yorumları, CI durumunu ve merge çakışmasını okur. |
-| 3. ClickUp | PR'daki linkten, `CU-xxxx` numarasından veya branch adından task'ı bulur; açıklamayı, kabul kriterlerini, checklist'i okur. |
+| 3. ClickUp | PR'daki linkten, `CU-xxxx` numarasından veya branch adından task'ı bulur; kabul kriterlerini okur. ClickUp'a ulaşılamazsa kriterleri PR açıklaması ve reviewer yorumlarından çıkarır ve bunu raporda söyler. |
 | 4. Slack | PR/task numarasıyla arar; task yazıldıktan sonra alınan kararları hesaba katar. |
-| 5. Doğruluk testi | Her kabul kriterini ✅ / ⚠️ / ❌ olarak işaretler, kanıt olarak `dosya:satır` gösterir. Mantık, veri, güvenlik (RLS, sızan anahtar) ve kapsam dışı değişikliklere bakar. |
-| 6. Uyumluluk | Diğer açık PR'larla aynı dosya/fonksiyon çakışması, birbirini kıran imza değişiklikleri, aynı migration numarası, mükerrer iş ve önerilen merge sırası. |
+| 5. Doğruluk testi | Her kabul kriterini ✅ / ⚠️ / ❌ olarak işaretler, kanıt olarak `dosya:satır` gösterir. Reviewer'ın istediği düzeltmelerin yapılıp yapılmadığına, mantık, veri, güvenlik (RLS, sızan anahtar) ve kapsam dışı değişikliklere bakar. |
+| 6. Uyumluluk | Her PR'ı main ve diğer açık PR'larla deneme amaçlı birleştirip **gerçek** çakışmaları bulur; aynı migration numarasını, birbirini kıran imza değişikliklerini, mükerrer işi yakalar ve merge sırası önerir. |
 | 7. Rapor | En fazla 1 sayfa, Türkçe, önceliklendirilmiş. |
+
+### Durum etiketleri
+
+| Etiket | Anlamı |
+|---|---|
+| 🔴 Engelli | Kritik hata, main ile çakışma, aynı migration numarası, başka PR'a bağımlılık veya kalan CI |
+| 🟡 Düzeltme gerekli | Eksik kabul kriteri, yapılmamış reviewer isteği veya düzeltilmesi gereken madde |
+| 🟢 Hazır | Kriterler tamam, açık istek yok, çakışma yok |
+| ⚪ Taslak | Draft PR |
 
 ### Örnek rapor
 
-> *Aşağıdaki repo, kişiler ve PR'lar örnek amaçlıdır.*
+> *Aşağıdaki repo, kişiler ve PR'lar örnek amaçlıdır; rapor kısaltılmıştır.*
 
 ```markdown
 # PR Tarama Raporu — ornek-ekip/ornek-app · 6 Aralık 2026
 
-**Genel durum:** 3 PR tarandı · 1 merge'e hazır · 1 düzeltme gerekli · 1 engelli
+**Genel durum:** 7 açık PR · 3 detaylı incelendi · 2 🟢 · 3 🟡 · 2 🔴
+**Diğerleri:** #25 🟢 onay bekliyor, #26 🟡 reviewer isteği açık, #28 ⚪ taslak, #30 🟢
 
-## #24 Talep formu: türler veritabanından — 🟡 Düzeltme gerekli
+## #24 Talep formu: türler veritabanından — 🔴 Engelli
 **Task:** Talep türleri dinamik (CU-abc123) · **Yazar:** ayse · **CI:** geçti
 **Özet:** Türler artık DB'den geliyor; alt tür seçimi task'taki kurala uymuyor.
 - ✅ Türler `request_types` tablosundan okunuyor — `talepService.ts:18`
@@ -76,6 +86,7 @@ cp -r pr-tara/pr-tara <proje>/.claude/skills/
 | Bağlantı | Ne için | Zorunlu mu? |
 |---|---|---|
 | **GitHub** — `gh` CLI (`gh auth login`) veya GitHub connector | PR, diff, CI okumak | ✅ Evet |
+| **git** | Çakışmaları kesin görmek için reponun geçici bir kopyası | Önerilir |
 | **ClickUp** connector | Task ve kabul kriterleri | Önerilir |
 | **Slack** connector | Sonradan alınan kararlar | İsteğe bağlı |
 

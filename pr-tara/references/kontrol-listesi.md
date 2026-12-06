@@ -27,6 +27,7 @@ Her maddeyi her PR'da körü körüne işaretleme; değişikliğin türüne uygu
 - Async: `await` unutulmuş mu, hata yakalanıyor mu, çift gönderim engelleniyor mu?
 
 ## 3. Veri ve veritabanı
+- Migration sürüm numarası benzersiz mi (main + diğer açık PR'lar)? Main'in son migration'ından eski numaralı yeni migration var mı?
 - Yeni migration gerçekten gerekli mi, yoksa mevcut tablo yeterli miydi?
 - Migration veri siliyor/kolon düşürüyor/tipi daraltıyor mu? Geri alma yolu var mı?
 - Kayıt, doğru kolonlara doğru tiplerle (id vs isim) yazılıyor mu? Foreign key'ler tutarlı mı?
@@ -46,7 +47,8 @@ Her maddeyi her PR'da körü körüne işaretleme; değişikliğin türüne uygu
 
 ## 6. Kalite ve süreç
 - CI durumu (`gh pr checks`): kalan check'in sebebi ne?
-- Merge çakışması (`mergeable: CONFLICTING`)?
+- Merge çakışması (`mergeable: CONFLICTING` veya `git merge-tree` çıktısında `CONFLICT`)? Dal main'in çok gerisinde mi?
+- "Changes requested" review'lar ve düzeltme isteyen yorumlar son commit'te karşılanmış mı?
 - Değişen mantık için test eklenmiş mi? Mevcut testler silinmiş/atlanmış mı (`skip`, `only`)?
 - Draft PR ise raporda belirt; "hazır" deme.
 - Debug kalıntısı: `console.log`, `print`, yorum satırına alınmış kod, TODO.

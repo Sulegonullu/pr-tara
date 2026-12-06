@@ -12,9 +12,13 @@ Bu skill **salt okunur** çalışır: PR'a yorum yazmaz, onaylamaz, merge etmez,
 ## 1. Kapsamı belirle
 
 - **Repo:** Çalışma klasöründe `git remote get-url origin` ile bul. Klasör bir repo değilse veya kullanıcı başka repo dediyse onu kullan. Bulamazsan tek soruyla repo adını (`sahip/repo`) iste.
-- **Hangi PR'lar:** Kullanıcı numara/link verdiyse detaylı incelemeyi sadece ona yap. "Tara" deyip bir şey belirtmediyse açık PR'ların hepsi (`gh pr list --state open`). 5'ten fazlaysa en son güncellenen 5'i detaylı incele, kalanları raporda tek satırla listele — tek sayfa sınırını korumak için.
+- **Hangi PR'lar detaylı incelenir:** Kullanıcı numara/link verdiyse sadece onlar. "Tara" deyip bir şey belirtmediyse açık PR'lardan **en fazla 3** tanesini şu öncelikle seç, kalanları raporda tek satırla listele (tek sayfa sınırı için):
+  1. Kullanıcıdan review istenen PR'lar (`gh pr list --search "review-requested:@me"`).
+  2. Son review'dan sonra **yeni commit** almış PR'lar — `updatedAt`'e değil son commit tarihine bak; yalnızca yorum almış PR'da incelenecek yeni kod yoktur.
+  3. Kalanlar arasında son commit'i en yeni olanlar. Draft PR'ları sona bırak.
 - **Uyumluluk için her zaman tüm açık PR'lar:** Tek bir PR istense bile diğer açık PR'ların dosya listesini al (adım 6). Bir PR tek başına doğru olup başka bir PR'la birlikte merge edildiğinde bozulabilir; bunu görmek bu skill'in işinin parçası.
 - **Erişim:** Önce `gh auth status` dene; olmazsa GitHub connector/MCP araçlarını kullan. ClickUp ve Slack için oturumdaki connector araçlarını kullan (ClickUp araçları `clickup_*`, Slack araçları adında `slack` geçenler; gerekirse ToolSearch ile yükle). Bir kaynağa erişilemiyorsa durma: o kısmı atla ve raporun "Erişilemeyenler" satırına yaz.
+- **Windows:** Python ile Türkçe karakterli çıktı işleyeceksen `PYTHONIOENCODING=utf-8` ayarla; aksi halde betik kodlama hatasıyla durur.
 
 ## 2. PR verisini topla
 
@@ -32,7 +36,13 @@ Diff çok büyükse (≈1500+ satır) önce dosya listesine bak; mantık içeren
 
 Task ID'yi şu sırayla ara: PR gövdesindeki `app.clickup.com/t/...` linki → başlık/branch adındaki `CU-xxxx` veya `#xxxx` → commit mesajları → PR yorumları. Bulursan task'ın açıklamasını, kabul kriterlerini (AC), checklist'lerini, alt task'larını ve yorumlarını oku.
 
-Task bulunamazsa ClickUp'ta PR başlığıyla arama yap; yine yoksa raporda "Bağlı task bulunamadı — doğruluk testi sadece PR açıklamasına göre yapıldı" yaz. Tahminle bir task eşleştirme; yanlış task'a göre yapılmış doğruluk testi, hiç yapılmamasından daha zararlıdır.
+ClickUp API'sinin günlük çağrı sınırı düşük olabilir (testte 100 çağrı bir günde doldu). Bu yüzden PR başına tek `get_task` çağrısı yap, aynı task'ı iki kez okuma, sadece detaylı incelenen PR'ların task'larını oku; arama aracını yalnızca ID hiç bulunamadığında kullan.
+
+İki durumu birbirinden ayır, çünkü raporda farklı anlamları var:
+- **Task bulunamadı** (PR'da ID yok, arama da sonuç vermedi): raporda "Bağlı task bulunamadı" yaz. Tahminle task eşleştirme — yanlış task'a göre yapılmış doğruluk testi, hiç yapılmamasından daha zararlıdır.
+- **ClickUp'a ulaşılamadı** (çağrı sınırı, yetki, bağlantı hatası): bir kez daha deneme, sınır dolmuşsa tekrar denemek sadece zaman kaybettirir. Kabul kriterlerini PR açıklamasından ve reviewer/tech lead yorumlarından çıkar; raporda "Kabul kriterleri PR açıklamasından alındı (ClickUp'a ulaşılamadı)" yaz ve **Erişilemeyenler** satırına sebebiyle ekle.
+
+**Reviewer istekleri:** PR'da "Changes requested" review veya düzeltme isteyen yorum varsa, bunları da kabul kriteri gibi ele al: son commit'te yapılmış mı, yapılmamış mı? Yapılmamış istekler raporda "Düzeltilmesi gerekenler"e girer, kim istediyse ve ne zaman istediyse kısaca belirt.
 
 ## 4. Slack bağlamını oku
 
@@ -56,8 +66,14 @@ Amaç: PR'lar tek tek doğru olsa bile birlikte merge edildiklerinde çakışıy
 
 **Veri:** Her açık PR için `gh pr view <no> --json number,title,headRefName,files,baseRefName`. Sadece taranan PR'larla ortak dosyası olanların diff'ini aç — hepsini okumak gereksiz ve yavaş.
 
+**Yerel klon:** Çakışmayı tahmin etmek yerine kesin görmek için reponun bir kopyası gerekir. Çalışılan klasör zaten bu reponun klonuysa onu kullan (çalışma dosyalarına dokunmadan, sadece `git fetch` ile). Değilse geçici bir klasöre (scratchpad/temp) klonla — kullanıcının projesinin içine değil. Sonra tüm açık PR'ları çek: `git fetch origin "+refs/pull/*/head:refs/remotes/pr/*"`.
+
+**Her zaman yap (en somut bulgular buradan çıkar):**
+- **PR ↔ main çakışması:** Her açık PR için `git merge-tree --write-tree origin/<base> pr/<no>`; çıktıda `CONFLICT` varsa çakışma kesin, dosyasını yaz. Ayrıca PR main'in kaç commit gerisinde (`git rev-list --count pr/<no>..origin/<base>`); çok gerideyse "main ile güncellenmeli" de.
+- **Migration numarası çakışması:** Her PR'ın eklediği migration dosyalarının sürüm önekini (ör. `20261209290000_…`) hem main'deki migration'larla hem diğer açık PR'larınkiyle karşılaştır. Aynı numara iki dosyada varsa 🔴. Main'in son migration'ından **eski** numaralı yeni bir migration da riskli: bazı araçlar (ör. `supabase db push`) bunu atlar veya reddeder — "Kontrol edilmeli" olarak yaz.
+
 **Bak:**
-- **Aynı dosya/aynı bölge:** İki PR aynı dosyanın aynı fonksiyonunu/bileşenini değiştiriyor mu? Yerel klon varsa gerçek çakışmayı dene: `git fetch origin pull/<A>/head:pr-A pull/<B>/head:pr-B` sonra `git merge-tree --write-tree pr-A pr-B` (çıktıda `CONFLICT` varsa çakışma kesin). Klon yoksa diff'lerden değerlendir ve "olası" de.
+- **PR ↔ PR aynı bölge:** İki PR aynı dosyanın aynı fonksiyonunu/bileşenini değiştiriyor mu? Ortak dosyası olan çiftler için `git merge-tree --write-tree pr/<A> pr/<B>`. Klon alınamadıysa diff'lerden değerlendir ve "olası" de.
 - **Sözleşme kırılması:** Bir PR bir fonksiyonun/API'nin/component prop'unun adını, parametresini veya dönüş tipini değiştirirken diğer PR hâlâ eski halini kullanıyor mu? (Çakışma çıkmaz ama merge sonrası kırılır — en sinsi durum.)
 - **Veritabanı:** Aynı tablo/kolon farklı şekilde değiştiriliyor mu? Migration dosyaları aynı numara/zaman damgasını mı kullanıyor, sıraları birbirine bağımlı mı? Bir PR'ın kaldırdığı kolonu diğeri kullanıyor mu?
 - **Mükerrer iş:** İki PR aynı task'ı ya da aynı özelliği farklı şekilde mi yapıyor (aynı ClickUp task'ı, benzer yeni dosya/fonksiyon)?
@@ -66,16 +82,30 @@ Amaç: PR'lar tek tek doğru olsa bile birlikte merge edildiklerinde çakışıy
 
 Ortak dosyası olmayan ve sözleşme/DB/ayar bağı bulunmayan PR'lar için ayrıca bir şey yazma; raporda "diğer PR'larla çakışma yok" demek yeterli.
 
-## 7. Rapor (en fazla 1 sayfa)
+## 7. Durum etiketleri
 
-Raporu sohbete yaz, şu şablonla. Her PR için bir blok; birden fazla PR varsa en başa bir satırlık genel durum ekle. Toplam ~400–450 kelimeyi geçme; sığmıyorsa düşük öncelikli maddeleri at, kritikleri asla atma.
+Etiketi şu kurallarla ver ki her taramada aynı PR aynı sonucu alsın:
+
+| Etiket | Ne zaman |
+|---|---|
+| 🔴 **Engelli** | En az biri: kritik mantık/güvenlik/veri kaybı hatası · main ile merge çakışması · migration numarası çakışması · merge edilmemiş başka bir PR'a bağlı · CI kalıyor |
+| 🟡 **Düzeltme gerekli** | Engelleyici bir şey yok ama: ❌ veya ⚠️ kabul kriteri var · yapılmamış reviewer isteği var · 🟡 seviyesinde düzeltme maddesi var |
+| 🟢 **Hazır** | Tüm kabul kriterleri ✅ · açık reviewer isteği yok · çakışma yok · CI geçiyor (veya tanımlı değil) |
+| ⚪ **Taslak** | PR draft; diğer kurallar ne derse desin "hazır" deme |
+
+Kodda sorun yokken sadece onay bekleyen PR 🟢'dir; özet satırında "onay bekliyor" de.
+
+## 8. Rapor (en fazla 1 sayfa)
+
+Raporu sohbete yaz, şu şablonla. Her detaylı PR için bir blok; en başa bir satırlık genel durum ekle. Toplam ~450 kelimeyi geçme; sığmıyorsa önce düşük öncelikli maddeleri, sonra "Kontrol edilmeli"yi kısalt — 🔴 maddeleri ve uyumluluk bölümünün 🔴 satırlarını asla atma.
 
 ```markdown
 # PR Tarama Raporu — <repo> · <tarih>
 
-**Genel durum:** <N> PR tarandı · <x> merge'e hazır · <y> düzeltme gerekli · <z> engelli
+**Genel durum:** <N> açık PR · <k> detaylı incelendi · <x> 🟢 · <y> 🟡 · <z> 🔴
+**Diğerleri:** #<no> 🟡 <tek satır>, #<no> 🟢 … <!-- detaylı incelenmeyen PR'lar, uyumluluk bulgusu varsa etiketiyle -->
 
-## #<no> <PR başlığı> — <🟢 Hazır | 🟡 Düzeltme gerekli | 🔴 Engelli>
+## #<no> <PR başlığı> — <🟢 Hazır | 🟡 Düzeltme gerekli | 🔴 Engelli | ⚪ Taslak>
 **Task:** <ClickUp task adı + linki | bulunamadı> · **Yazar:** <kişi> · **CI:** <geçti/kaldı/yok>
 
 **Özet:** <1–2 cümle: PR ne yapıyor, task'la ne kadar örtüşüyor.>
