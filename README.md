@@ -1,5 +1,7 @@
 # pr-tara
 
+[English](README.en.md) · **Türkçe**
+
 **"Hey Claude, tara"** de; Claude projendeki açık pull request'leri okusun, bağlı ClickUp task'ıyla karşılaştırsın, PR'ların birbiriyle çakışıp çakışmadığına baksın ve sana **tek sayfalık** bir rapor versin.
 
 `pr-tara`, ekipteki herkesin kullanması için yazılmış bir [Claude skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview)'idir. Kim çalıştırırsa çalıştırsın aynı PR için aynı kurallarla aynı etiketi verir; değişen tek şey raporun kime hitap ettiğidir.
@@ -98,8 +100,19 @@ git add .claude/skills/pr-tara && git commit -m "pr-tara skill'i eklendi"
 
 **C. Kişisel (Claude Code, tüm projelerde)**
 
+macOS / Linux:
+
 ```bash
-cp -r pr-tara/pr-tara ~/.claude/skills/
+git clone --depth 1 https://github.com/Sulegonullu/pr-tara.git /tmp/pr-tara
+mkdir -p ~/.claude/skills && cp -r /tmp/pr-tara/pr-tara ~/.claude/skills/
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone --depth 1 https://github.com/Sulegonullu/pr-tara.git "$env:TEMP\pr-tara"
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force "$env:TEMP\pr-tara\pr-tara" "$HOME\.claude\skills\"
+Remove-Item -Recurse -Force "$env:TEMP\pr-tara"
 ```
 
 ### 2. Her ekip üyesi kendi bağlantılarını kurar
